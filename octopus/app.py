@@ -25,6 +25,14 @@ class NewProject(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
+def describe_formats(provider: Provider, *, allow_story: bool = True) -> dict:
+    return {
+        format: {"text_only": None in types, "media_types": [item for item in types if item]}
+        for format, types in getattr(provider, "formats", {}).items()
+        if allow_story or format != "story"
+    }
+
+
 class SensitiveAccessLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
@@ -112,8 +120,7 @@ def create_app(settings: Settings | None = None, providers: dict[str, Provider] 
         return {"platforms": [
             {
                 "platform": platform, "configured": provider.configured,
-                "formats": {format: {"text_only": None in types, "media_types": [item for item in types if item]}
-                            for format, types in getattr(provider, "formats", {}).items()},
+                "formats": describe_formats(provider),
                 "note": notes.get(platform),
             }
             for platform, provider in service.providers.items()
@@ -122,10 +129,22 @@ def create_app(settings: Settings | None = None, providers: dict[str, Provider] 
     @app.get("/v1/accounts", tags=["Conexiones"])
     def list_accounts(project: Project, service: Octopus) -> dict:
         with service.store.connect() as conn:
-            return {"accounts": [dict(row) for row in conn.execute(
-                """SELECT id, platform, external_id, name, kind, state FROM accounts
+            rows = conn.execute(
+                """SELECT id, platform, external_id, name, kind, state, credentials FROM accounts
                    WHERE project_id=? AND state!='disconnected' ORDER BY platform, name""", (project,),
-            )]}
+            ).fetchall()
+        accounts = []
+        for row in rows:
+            provider = service.providers.get(row["platform"])
+            kind = service.store.account_kind(row)
+            formats = {}
+            if provider is not None and provider.configured and row["state"] == "connected":
+                formats = describe_formats(provider, allow_story=row["platform"] != "instagram" or kind == "business")
+            accounts.append({
+                "id": row["id"], "platform": row["platform"], "external_id": row["external_id"],
+                "name": row["name"], "state": row["state"], "kind": kind, "formats": formats,
+            })
+        return {"accounts": accounts}
 
     @app.delete("/v1/accounts/{account_id}", status_code=204, tags=["Conexiones"])
     def disconnect_account(account_id: str, project: Project, service: Octopus) -> Response:

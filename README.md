@@ -11,7 +11,7 @@ Octopus administra las redes sociales de varios proyectos desde una API REST y u
 | Instagram | Cuenta profesional Business o Creator | Posts con JPG y Reels con MP4. Las historias con JPG o MP4 requieren cuenta Business |
 | LinkedIn | Página de empresa autorizada por un administrador | Posts de texto, JPG/PNG o MP4 |
 
-Cada envío lleva como máximo un archivo. En las historias, el texto debe estar en la imagen o el video. El valor de `scheduled_at` lleva zona horaria explícita, por ejemplo `2027-02-03T10:30:00-03:00`.
+Cada envío lleva como máximo un archivo. En las historias, el texto debe estar en la imagen o el video. Para usar la misma foto en Instagram y Facebook, subí un JPEG vertical de hasta 8 MB. Para video, usá MP4 vertical de 3 a 60 segundos. El valor de `scheduled_at` lleva zona horaria explícita, por ejemplo `2027-02-03T10:30:00-03:00`. [Historias de Facebook](https://developers.facebook.com/documentation/video-api/page-stories-api) · [Formatos de Instagram](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media)
 
 ## Arrancar en local
 
@@ -53,7 +53,7 @@ Para el piloto interno de Meta, agregá las personas y cuentas de prueba que cor
 
 Para usar Unified Login, guardá la URL HTTPS de retorno en el panel de Meta y asigná el ID de una configuración compatible con Instagram Login a `INSTAGRAM_CONFIG_ID`. Esa configuración debe incluir `instagram_basic` e `instagram_content_publish` y emitir un System-user access token. Usá el ID y secreto de la app de Meta en `INSTAGRAM_CLIENT_ID` e `INSTAGRAM_CLIENT_SECRET`. Las conexiones de Unified Login con vencimiento requieren volver a autorizarse cuando vence el token. [Configuración](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started), [tokens](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication)
 
-Para habilitar historias con Unified Login, verificá que la cuenta sea Business en Instagram, agregá su `external_id` a `INSTAGRAM_UNIFIED_BUSINESS_ACCOUNT_IDS` y volvé a vincularla. La variable admite IDs separados por comas. El perfil que devuelve Unified Login identifica la cuenta profesional por ID y nombre de usuario. [Descubrimiento de cuentas](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started#instagram-account-ids)
+Para habilitar historias con Unified Login, verificá que la cuenta sea Business en Instagram, agregá su `external_id` a `INSTAGRAM_UNIFIED_BUSINESS_ACCOUNT_IDS` y reiniciá Octopus. Las conexiones existentes quedan habilitadas con el mismo token. La variable admite IDs separados por comas. El perfil que devuelve Unified Login identifica la cuenta profesional por ID y nombre de usuario. [Descubrimiento de cuentas](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started#instagram-account-ids)
 
 Con `INSTAGRAM_CONFIG_ID` vacío, las nuevas conexiones usan Instagram Login directo. Usá el ID y secreto de Instagram del panel de Meta y concedé `instagram_business_basic` e `instagram_business_content_publish`. [Configuración](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started)
 
@@ -81,7 +81,7 @@ El proceso stdio usa `http://127.0.0.1:8000` por defecto. Podés cambiar el orig
 
 1. `start_oauth` devuelve el enlace de conexión. Abrilo en el navegador y otorgá los permisos.
 2. `get_oauth` devuelve las cuentas autorizadas. Usá `select_oauth_accounts` para elegir de forma explícita cuáles quedan vinculadas al proyecto.
-3. `list_accounts` devuelve los identificadores internos. `list_capabilities` muestra los formatos habilitados.
+3. `list_accounts` devuelve los identificadores internos y los formatos disponibles para cada cuenta. `list_capabilities` muestra qué admite cada red.
 4. Si Dot puede proporcionar un archivo como base64, `upload_media` acepta JPG, PNG y MP4 de hasta 5 MiB. Usá la API REST para archivos más grandes. `prepare_publication` guarda el borrador con texto y archivo por destino. Revisá el contenido, las cuentas y el horario antes de que Dot llame a `confirm_publication`.
 5. `get_publication` y `list_publications` muestran el resultado por cuenta. La llamada de confirmación pone el borrador en cola. El cliente MCP puede exigir aprobación del usuario para ejecutar esa herramienta.
 

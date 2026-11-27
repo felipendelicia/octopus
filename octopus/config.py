@@ -11,6 +11,11 @@ from urllib.parse import urlsplit
 from cryptography.fernet import Fernet
 
 
+def instagram_business_account_ids(config: Mapping[str, str]) -> frozenset[str]:
+    configured_ids = config.get("INSTAGRAM_UNIFIED_BUSINESS_ACCOUNT_IDS", "").split(",")
+    return frozenset(account_id.strip() for account_id in configured_ids if account_id.strip())
+
+
 @dataclass(frozen=True)
 class Settings:
     admin_key: str

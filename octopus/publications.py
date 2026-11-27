@@ -124,7 +124,7 @@ def create_draft(
                     raise HTTPException(422, "En X enviá contenido distinto a cada cuenta.")
                 x_texts.add(normalized)
             try:
-                provider.validate(account["kind"], target.format, target.text, content_type)
+                provider.validate(service.store.account_kind(account), target.format, target.text, content_type)
             except ProviderError as exc:
                 raise HTTPException(422, {"code": exc.code, "message": str(exc), "account_id": target.account_id}) from None
         conn.execute(

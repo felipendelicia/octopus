@@ -139,7 +139,7 @@ def _server(
 
     @server.tool(annotations=read_only)
     async def list_accounts(ctx: Context) -> JSONObject:
-        """List the authenticated project's connected social accounts."""
+        """List the authenticated project's connected social accounts and the formats available for each account."""
         return await request(ctx, "GET", "/v1/accounts")
 
     @server.tool(annotations=ToolAnnotations(destructiveHint=False))
@@ -197,6 +197,8 @@ def _server(
     ) -> JSONObject:
         """Prepare a draft with one entry per account. Use an ISO 8601 schedule with a timezone if needed.
 
+        For Stories, use format="story" and attach a file through media_id. Put all text inside the asset.
+        Check list_accounts for the media types and formats available for each account.
         Reuse the idempotency key when retrying the same draft request. Present the result to the user for approval.
         """
         payload: JSONObject = {"targets": [target.model_dump(exclude_none=True) for target in targets]}

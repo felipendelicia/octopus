@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 
-from octopus.config import Settings
+from octopus.config import Settings, instagram_business_account_ids
 from octopus.providers.base import Account, Credentials
 
 
@@ -87,6 +87,7 @@ class Store:
         self.path = settings.data_dir / "octopus.sqlite3"
         self.media_dir = settings.data_dir / "media"
         self.cipher = settings.token_cipher()
+        self.instagram_business_ids = instagram_business_account_ids(settings.provider_config)
 
     def initialize(self) -> None:
         self.media_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -147,6 +148,19 @@ class Store:
         ).fetchone()
         return dict(row)
 
+    def account_kind(self, row: sqlite3.Row, credentials: Credentials | None = None) -> str:
+        kind = row["kind"]
+        if row["platform"] != "instagram" or kind not in {"business", "professional"}:
+            return kind
+        if row["external_id"] in self.instagram_business_ids:
+            return "business"
+        if kind == "business" and (credentials or self._load_credentials(row)).meta_config_id:
+            return "professional"
+        return kind
+
+    def _load_credentials(self, row: sqlite3.Row) -> Credentials:
+        return Credentials(**self.decrypt(row["credentials"]))
+
     def load_account(self, row) -> Account:
-        creds = Credentials(**self.decrypt(row["credentials"]))
-        return Account(row["external_id"], row["name"], row["kind"], creds)
+        credentials = self._load_credentials(row)
+        return Account(row["external_id"], row["name"], self.account_kind(row, credentials), credentials)

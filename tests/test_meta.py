@@ -278,6 +278,33 @@ class MetaPublishTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(phases, ["start", "upload", "finish"])
         self.assertEqual(result.external_id, "16")
 
+    async def test_facebook_story_requires_explicit_success_and_a_post_id(self):
+        cases = (
+            ({"success": False, "post_id": "story"}, "story_publish_failed", False),
+            ({"post_id": "story"}, "invalid_provider_response", True),
+            ({"success": "true", "post_id": "story"}, "invalid_provider_response", True),
+            ({"success": True}, "invalid_provider_response", True),
+        )
+        for response, error_code, unknown in cases:
+            with self.subTest(response=response):
+                requests = []
+
+                def graph(request):
+                    requests.append((request.method, request.url.path))
+                    if request.url.path.endswith("/photos"):
+                        return httpx.Response(200, json={"id": "photo"})
+                    if request.url.path.endswith("/photo_stories"):
+                        return httpx.Response(200, json=response)
+                    return httpx.Response(200, json={"data": []})
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(graph)) as client:
+                    with self.assertRaises(ProviderError) as caught:
+                        await FacebookProvider(CONFIG).publish(client, PAGE, Content("story", "", IMAGE))
+                self.assertEqual(caught.exception.code, error_code)
+                self.assertEqual(caught.exception.unknown, unknown)
+                self.assertIsNone(caught.exception.retry_after)
+                self.assertEqual(requests, [("POST", "/v27.0/56/photos"), ("POST", "/v27.0/56/photo_stories")])
+
     async def test_instagram_creates_and_publishes_the_correct_container_for_each_format(self):
         cases = (
             (Content("post", "caption", IMAGE), {"image_url": IMAGE.url, "caption": "caption"}),

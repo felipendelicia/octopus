@@ -5,6 +5,8 @@ from urllib.parse import urlencode
 
 import httpx
 
+from octopus.config import instagram_business_account_ids
+
 from .base import Account, Content, Credentials, Media, ProviderError, Result, json_request
 
 
@@ -226,6 +228,13 @@ class FacebookProvider:
             endpoint = f"{page_url}/photo_stories"
             payload = {"photo_id": _required(uploaded, "id")}
         data = await json_request(client, "POST", endpoint, headers=headers, json=payload, publishing=True)
+        success = data.get("success")
+        if success is False:
+            raise ProviderError("story_publish_failed", "Facebook rechazó la publicación de la historia.")
+        if success is not True:
+            raise ProviderError(
+                "invalid_provider_response", "Facebook no confirmó la publicación de la historia.", unknown=True,
+            )
         story_id = _required(data, "post_id", publishing=True)
         try:
             stories = await json_request(client, "GET", f"{page_url}/stories", headers=headers)
@@ -246,10 +255,7 @@ class InstagramProvider:
         self.client_id = config.get("INSTAGRAM_CLIENT_ID", "")
         self.client_secret = config.get("INSTAGRAM_CLIENT_SECRET", "")
         self.config_id = config.get("INSTAGRAM_CONFIG_ID", "").strip()
-        self.business_account_ids = {
-            account_id.strip() for account_id in config.get("INSTAGRAM_UNIFIED_BUSINESS_ACCOUNT_IDS", "").split(",")
-            if account_id.strip()
-        }
+        self.business_account_ids = instagram_business_account_ids(config)
         self.version = config.get("META_API_VERSION") or "v27.0"
         self.graph = f"{INSTAGRAM}/{self.version}"
         self.unified_graph = f"{FACEBOOK}/{self.version}"
@@ -343,7 +349,7 @@ class InstagramProvider:
 
     def validate(self, account_kind: str, format: str, text: str, content_type: str | None) -> None:
         if format == "story" and account_kind != "business":
-            raise _kind_error()
+            raise ProviderError("unsupported_account", "Las historias de Instagram requieren una cuenta Business verificada.")
         if content_type not in self.formats.get(format, ()):
             raise ProviderError("invalid_format", "Instagram requiere una imagen JPEG o un video MP4, según el formato.")
         if format == "story" and text.strip():
